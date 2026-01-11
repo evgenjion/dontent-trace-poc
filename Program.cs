@@ -1,50 +1,60 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddDbContext<TodoDb>(opt => opt.UseInMemoryDatabase("DataItem"));
-builder.Services.AddDatabaseDeveloperPageExceptionFilter();
-builder.Services.AddSingleton<FakeProvider, FakeProvider>();
+// builder.Services.AddDbContext<TodoDb>(opt => opt.UseInMemoryDatabase("DataItem"));
+// builder.Services.AddDatabaseDeveloperPageExceptionFilter();
+
+// // Logging
+// TODO: OpenTelemetry?
+
+builder.Services.AddSingleton<DataEnumerator>(); // Singleton????
+builder.Services.AddSingleton<FakeProvider>();
+builder.Services.AddSingleton<DataHandler>();
+
 var app = builder.Build();
 
-app.MapGet("/", () => "Hello World!");
+var dataHandler = app.Services.GetRequiredService<DataHandler>();
 
-app.MapGet("/data/get", GetData);
-app.MapGet("/data/enumerate", EnumerateData);
+app.MapGet("/ping", () => "Pong");
+
+app.MapGet("/data/get", dataHandler.GetData);
+app.MapGet("/data/enumerate", dataHandler.EnumerateData);
 
 app.Run();
 
-static async Task<IResult> GetData(FakeProvider fakeProvider)
+
+partial class DataHandler (FakeProvider _fakeProvider, ILogger<DataHandler> _logger) // "primary constructor". the same as verbose version bellow
 {
-  List<string> data = await fakeProvider.GetAll();
-  string result = JsonSerializer.Serialize(data);
-
-  return TypedResults.Ok(result);
-}
-
-static async Task<IResult> EnumerateData(FakeProvider fakeProvider)
-{
-  var enumerator = fakeProvider.Enumerate();
-  Console.WriteLine("================Enumerate Initialized. Check lazyness================");
-  // var data = enumerator.ToString();
-  var data = new List<string>();
-
-  foreach (string item in enumerator)
+  public async Task<IResult> GetData()
   {
-    data.Add(item);
+    List<string> data = await _fakeProvider.GetAll();
+    string result = JsonSerializer.Serialize(data);
+
+    return TypedResults.Ok(result);
   }
 
-  return TypedResults.Ok(data);
+  public async Task<IResult> EnumerateData()
+  {
+    var enumerator = _fakeProvider.Enumerate();
+    _logger.LogDebug("================Enumerate Initialized. Check lazyness================");
+    var data = new List<string>();
+
+    foreach (string item in enumerator) // lazy work
+    {
+      data.Add(item);
+    }
+
+    return TypedResults.Ok(data);
+  }
 }
 
 // Context out:
-// project template created
-// readme created with perf plan
+// Logger created
 
 // TODO:
-// 0. check POST /data/create is working
-// 1. switch to local db, e.g. SQLite instead of opt.UseInMemoryDatabase()
-// 2. for each POST request write large file, probably from the file template writing it N times
-// 3. create GET /data endpoint, reading all files from directory
-// 4. check EnumerateAll() vs readAsync. Maybe with different endpoints
+// DataEnumerator -> logger with DI
+// ab, check timing of both
+// diagnose Thread pool starvation https://github.com/dotnet/diagnostics/blob/main/documentation/dotnet-trace-instructions.md

@@ -1,5 +1,4 @@
 using System.Collections;
-using Microsoft.AspNetCore.SignalR.Protocol;
 
 class DataEnumerator : IEnumerable
 {
@@ -9,14 +8,16 @@ class DataEnumerator : IEnumerable
   {
     _fakeProvider = fakeProvider;
   }
+
   IEnumerator IEnumerable.GetEnumerator()
   {
-    return this.GetEnumerator();
+    return GetEnumerator();
   }
 
   IEnumerator<string> GetEnumerator()
   {
-    Console.WriteLine("================YIELD START================");
+    // TODO: Logger with DI
+    // _logger.LogDebug("================YIELD START================");
     var chunksCount = _fakeProvider.GetChunksCount();
 
     foreach (var _ in Enumerable.Range(0, chunksCount))
@@ -29,17 +30,15 @@ class DataEnumerator : IEnumerable
       }
     }
 
-    Console.WriteLine("================YIELD FINISH================");
+    // TODO: logger with DI
+    // _logger.LogDebug("================YIELD FINISH================");
   }
 
 }
 
-class FakeProvider
+class FakeProvider (ILogger<FakeProvider> _logger)
 {
   private int chunksCount = 5;
-  public FakeProvider()
-  {
-  }
 
   public async Task<List<string>> GetAsync()
   {
@@ -56,24 +55,15 @@ class FakeProvider
 
   public IEnumerable Enumerate()
   {
-    Console.WriteLine($"================{nameof(Enumerate)} STARTED================");
-    // foreach (var _ in Enumerable.Range(0, chunksCount))
-    // {
-    //   var chunk = GetChunk().Result;
-
-    //   foreach (var item in chunk)
-    //   {
-    //     yield return item;
-    //     Console.WriteLine($"================{nameof(Enumerate)} YIELDED================");
-    //   }
-    // }
+    _logger.LogDebug($"================{nameof(Enumerate)} STARTED================");
 
     return new DataEnumerator(this);
+    // return _dataEnumerator;
   }
 
   public async Task<List<string>> GetAll()
   {
-    Console.WriteLine($"================{nameof(GetAll)} STARTED================");
+    _logger.LogDebug($"================{nameof(GetAll)} STARTED================");
     List<string> result = new();
 
     foreach (var _ in Enumerable.Range(0, chunksCount))
@@ -83,7 +73,7 @@ class FakeProvider
       result.AddRange(chunk);
     }
 
-    Console.WriteLine($"================{nameof(GetAll)} FINISHED================");
+    _logger.LogDebug($"================{nameof(GetAll)} FINISHED================");
     return result;
   }
 
