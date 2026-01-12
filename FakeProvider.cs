@@ -1,81 +1,8 @@
 using System.Collections;
 
-class DataEnumerator : IEnumerable
-{
-  private FakeProvider _fakeProvider;
-
-  public DataEnumerator(FakeProvider fakeProvider)
-  {
-    _fakeProvider = fakeProvider;
-  }
-
-  IEnumerator IEnumerable.GetEnumerator()
-  {
-    return GetEnumerator();
-  }
-
-  IEnumerator<string> GetEnumerator()
-  {
-    // TODO: Logger with DI
-    // _logger.LogDebug("================YIELD START================");
-    var chunksCount = _fakeProvider.GetChunksCount();
-
-    foreach (var _ in Enumerable.Range(0, chunksCount))
-    {
-      var chunk = _fakeProvider.GetChunk().Result;
-
-      foreach (var item in chunk)
-      {
-        yield return item;
-      }
-    }
-
-    // TODO: logger with DI
-    // _logger.LogDebug("================YIELD FINISH================");
-  }
-
-}
-
-class FakeProvider (ILogger<FakeProvider> _logger)
+class DataEmitter (ILogger<DataEmitter> _logger)
 {
   private int chunksCount = 5;
-
-  public async Task<List<string>> GetAsync()
-  {
-    var result = new List<string>();
-
-    foreach (var _ in Enumerable.Range(0, chunksCount))
-    {
-      var chunk = await GetChunk();
-      result.AddRange(chunk);
-    }
-
-    return result;
-  }
-
-  public IEnumerable Enumerate()
-  {
-    _logger.LogDebug($"================{nameof(Enumerate)} STARTED================");
-
-    return new DataEnumerator(this);
-    // return _dataEnumerator;
-  }
-
-  public async Task<List<string>> GetAll()
-  {
-    _logger.LogDebug($"================{nameof(GetAll)} STARTED================");
-    List<string> result = new();
-
-    foreach (var _ in Enumerable.Range(0, chunksCount))
-    {
-      var chunk = await GetChunk();
-
-      result.AddRange(chunk);
-    }
-
-    _logger.LogDebug($"================{nameof(GetAll)} FINISHED================");
-    return result;
-  }
 
   public Task<List<string>> GetChunk(int length = 500)
   {
@@ -98,4 +25,71 @@ class FakeProvider (ILogger<FakeProvider> _logger)
   {
     return chunksCount;
   }
+}
+
+class DataEnumerator (DataEmitter _dataEmitter, ILogger<DataEnumerator> _logger) : IEnumerable
+{
+  IEnumerator IEnumerable.GetEnumerator()
+  {
+    return GetEnumerator();
+  }
+
+  IEnumerator<string> GetEnumerator()
+  {
+    _logger.LogDebug("================YIELD START================");
+    var chunksCount = _dataEmitter.GetChunksCount();
+
+    foreach (var _ in Enumerable.Range(0, chunksCount))
+    {
+      var chunk = _dataEmitter.GetChunk().Result;
+
+      foreach (var item in chunk)
+      {
+        yield return item;
+      }
+    }
+    _logger.LogDebug("================YIELD FINISH================");
+  }
+
+}
+
+class FakeProvider (ILogger<FakeProvider> _logger, DataEmitter _dataEmitter, DataEnumerator _dataEnumerator)
+{
+  public async Task<List<string>> GetAsync()
+  {
+    var result = new List<string>();
+
+    foreach (var _ in Enumerable.Range(0, _dataEmitter.GetChunksCount()))
+    {
+      var chunk = await _dataEmitter.GetChunk();
+      result.AddRange(chunk);
+    }
+
+    return result;
+  }
+
+  public IEnumerable Enumerate()
+  {
+    _logger.LogDebug($"================{nameof(Enumerate)} STARTED================");
+
+    // return new DataEnumerator(this);
+    return _dataEnumerator;
+  }
+
+  public async Task<List<string>> GetAll()
+  {
+    _logger.LogDebug($"================{nameof(GetAll)} STARTED================");
+    List<string> result = new();
+
+    foreach (var _ in Enumerable.Range(0, _dataEmitter.GetChunksCount()))
+    {
+      var chunk = await _dataEmitter.GetChunk();
+
+      result.AddRange(chunk);
+    }
+
+    _logger.LogDebug($"================{nameof(GetAll)} FINISHED================");
+    return result;
+  }
+
 }

@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 // // Logging
 // TODO: OpenTelemetry?
 
+builder.Services.AddSingleton<DataEmitter>();
 builder.Services.AddSingleton<DataEnumerator>(); // Singleton????
 builder.Services.AddSingleton<FakeProvider>();
 builder.Services.AddSingleton<DataHandler>();
