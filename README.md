@@ -13,5 +13,14 @@ dotnet guide of TodoApp https://learn.microsoft.com/en-us/aspnet/core/tutorials/
 dotnet-trace ps
 
 # process PID
-dotnet-trace collect --process-id <PID> --providers Microsoft-Windows-DotNETRuntime --output trace.nettrace
+dotnet-trace collect --process-id <PID> \
+--providers Microsoft-Windows-DotNETRuntime \
+--output trace-empty.nettrace \
+-f speedscope # to open via non-windows env. Otherwise Perfview is the option.
+
+# COMMAND:
+dotnet-trace collect --process-id $(dotnet-trace ps | grep MyApi | awk '{ print $1 }') --providers Microsoft-Windows-DotNETRuntime --output trace-empty.nettrace -f speedscope
+
+# Open via
+https://www.speedscope.app/
 ```
